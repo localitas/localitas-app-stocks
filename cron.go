@@ -10,6 +10,8 @@ var cronSpec = client.CronSpec{
 	Jobs: []client.CronJob{
 		{
 			ID:          "cron:stocks:refresh-quotes",
+			Name:        "refresh-quotes",
+			Tags:        []string{"sync"},
 			Path:        "/api/refresh",
 			Method:      "POST",
 			Schedule:    "*/5 * * * *",

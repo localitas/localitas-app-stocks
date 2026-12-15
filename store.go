@@ -3,6 +3,7 @@ package stocks
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -234,7 +235,10 @@ func (s *Store) GetCachedFinancials(ctx context.Context, symbol string) ([]Finan
 func (s *Store) SaveFinancials(ctx context.Context, stmts []FinancialStatement) {
 	now := time.Now().UTC().Unix()
 	for _, f := range stmts {
-		s.db.ExecContext(ctx, "INSERT OR REPLACE INTO financials_cache (symbol, period_type, end_date, total_revenue, net_income, gross_profit, operating_income, eps_estimate, eps_actual, eps_surprise_pct, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		s.db.ExecContext(ctx, `INSERT INTO financials_cache (symbol, period_type, end_date, total_revenue, net_income, gross_profit, operating_income, eps_estimate, eps_actual, eps_surprise_pct, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT(symbol, period_type, end_date) DO UPDATE SET total_revenue = excluded.total_revenue, net_income = excluded.net_income,
+				gross_profit = excluded.gross_profit, operating_income = excluded.operating_income, eps_estimate = excluded.eps_estimate,
+				eps_actual = excluded.eps_actual, eps_surprise_pct = excluded.eps_surprise_pct, updated_at = excluded.updated_at`,
 			f.Symbol, f.PeriodType, f.EndDate, f.TotalRevenue, f.NetIncome, f.GrossProfit, f.OperatingIncome, f.EpsEstimate, f.EpsActual, f.EpsSurprisePct, now)
 	}
 }
@@ -259,13 +263,20 @@ func (s *Store) GetCachedETFHoldings(ctx context.Context, etfSymbol string) ([]E
 	return holdings, updatedAt, nil
 }
 
+// SaveETFHoldings caches etfSymbol's holdings: a holding cached before is
+// updated in place, keeping its ID and creation time, and one no longer
+// held is removed.
 func (s *Store) SaveETFHoldings(ctx context.Context, etfSymbol string, holdings []ETFHolding) {
 	now := time.Now().UTC().Unix()
-	s.db.ExecContext(ctx, "DELETE FROM etf_holdings_cache WHERE etf_symbol = ?", etfSymbol)
+	held := make([]string, 0, len(holdings))
 	for _, h := range holdings {
-		s.db.ExecContext(ctx, "INSERT INTO etf_holdings_cache (etf_symbol, symbol, name, weight, updated_at) VALUES (?, ?, ?, ?, ?)",
+		s.db.ExecContext(ctx, `INSERT INTO etf_holdings_cache (etf_symbol, symbol, name, weight, updated_at) VALUES (?, ?, ?, ?, ?)
+			ON CONFLICT(etf_symbol, symbol) DO UPDATE SET name = excluded.name, weight = excluded.weight, updated_at = excluded.updated_at`,
 			etfSymbol, h.Symbol, h.Name, h.Weight, now)
+		held = append(held, h.Symbol)
 	}
+	symbols, _ := json.Marshal(held)
+	s.db.ExecContext(ctx, "DELETE FROM etf_holdings_cache WHERE etf_symbol = ? AND symbol NOT IN (SELECT value FROM json_each(?))", etfSymbol, string(symbols))
 }
 
 func (s *Store) GetCachedAnalyst(ctx context.Context, symbol string) (*AnalystTargets, int64, error) {
@@ -281,7 +292,9 @@ func (s *Store) GetCachedAnalyst(ctx context.Context, symbol string) (*AnalystTa
 
 func (s *Store) SaveAnalyst(ctx context.Context, symbol string, t *AnalystTargets) {
 	now := time.Now().UTC().Unix()
-	s.db.ExecContext(ctx, "INSERT OR REPLACE INTO analyst_cache (symbol, low, mean, median, high, num_analysts, recommendation, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+	s.db.ExecContext(ctx, `INSERT INTO analyst_cache (symbol, low, mean, median, high, num_analysts, recommendation, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(symbol) DO UPDATE SET low = excluded.low, mean = excluded.mean, median = excluded.median, high = excluded.high,
+			num_analysts = excluded.num_analysts, recommendation = excluded.recommendation, updated_at = excluded.updated_at`,
 		symbol, t.Low, t.Mean, t.Median, t.High, t.NumberOfAnalysts, t.Recommendation, now)
 }
 
@@ -311,7 +324,9 @@ func (s *Store) GetLastCachedTimestamp(ctx context.Context, symbol, interval str
 func (s *Store) SaveChartPoints(ctx context.Context, symbol, interval string, points []ChartPoint) error {
 	for _, p := range points {
 		s.db.ExecContext(ctx,
-			"INSERT OR REPLACE INTO chart_cache (symbol, interval, timestamp, open, high, low, close, volume) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+			`INSERT INTO chart_cache (symbol, interval, timestamp, open, high, low, close, volume) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT(symbol, interval, timestamp) DO UPDATE SET open = excluded.open, high = excluded.high, low = excluded.low,
+				close = excluded.close, volume = excluded.volume`,
 			symbol, interval, p.Timestamp, p.Open, p.High, p.Low, p.Close, p.Volume)
 	}
 	return nil

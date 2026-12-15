@@ -18,6 +18,7 @@ const yahooChartURL = "https://query1.finance.yahoo.com/v8/finance/chart"
 var (
 	yahooCookieURL = "https://fc.yahoo.com"
 	yahooCrumbURL  = "https://query2.finance.yahoo.com/v1/test/getcrumb"
+	yahooSearchURL = "https://query1.finance.yahoo.com/v1/finance/search"
 )
 
 // yahoo asks Yahoo Finance, again when it fails for a moment, through the
@@ -508,7 +509,7 @@ func FetchFinancials(symbol string) ([]FinancialStatement, error) {
 }
 
 func SearchSymbol(query string) ([]Quote, error) {
-	body, err := yahooGet(fmt.Sprintf("https://query1.finance.yahoo.com/v1/finance/search?q=%s&quotesCount=8&newsCount=0", url.QueryEscape(query)))
+	body, err := yahooGet(fmt.Sprintf("%s?q=%s&quotesCount=8&newsCount=0", yahooSearchURL, url.QueryEscape(query)))
 	if err != nil {
 		return nil, fmt.Errorf("search %q: %w", query, err)
 	}

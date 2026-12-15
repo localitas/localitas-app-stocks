@@ -2,19 +2,19 @@ package stocks
 
 import (
 	"testing"
+
+	"github.com/oklog/ulid/v2"
 )
 
-func TestNewID(t *testing.T) {
+// A record ID is a ULID, and two are never the same.
+func TestNewID_IsAULID(t *testing.T) {
 	id1 := newID()
 	id2 := newID()
-	if id1 == "" {
-		t.Error("expected non-empty ID")
+	if _, err := ulid.ParseStrict(id1); err != nil {
+		t.Errorf("id %q is not a ULID: %v", id1, err)
 	}
 	if id1 == id2 {
 		t.Error("expected unique IDs")
-	}
-	if len(id1) != 32 {
-		t.Errorf("expected 32 char hex, got %d", len(id1))
 	}
 }
 

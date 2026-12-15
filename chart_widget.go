@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/oklog/ulid/v2"
 )
 
 type chartWidgetData struct {
@@ -50,7 +52,7 @@ func renderChartWidget(symbols []string, allData map[string][]ChartPoint, rangeS
 		return `<p style="color:var(--color-text-secondary);font-size:0.875rem;">No chart data available.</p>`
 	}
 
-	uid := fmt.Sprintf("stk-%d", time.Now().UnixNano()%100000)
+	uid := "stk-" + strings.ToLower(ulid.Make().String())
 	title := strings.Join(symbols, ", ")
 	multiTicker := len(symbols) > 1
 

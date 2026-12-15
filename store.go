@@ -2,12 +2,12 @@ package stocks
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
+
+	"github.com/oklog/ulid/v2"
 )
 
 const DatabaseName = "stocks"
@@ -318,9 +318,5 @@ func (s *Store) SaveChartPoints(ctx context.Context, symbol, interval string, po
 }
 
 func newID() string {
-	var b [16]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return fmt.Sprintf("%d", time.Now().UTC().UnixNano())
-	}
-	return hex.EncodeToString(b[:])
+	return ulid.Make().String()
 }

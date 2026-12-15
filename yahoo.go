@@ -510,7 +510,7 @@ func FetchFinancials(symbol string) ([]FinancialStatement, error) {
 func SearchSymbol(query string) ([]Quote, error) {
 	body, err := yahooGet(fmt.Sprintf("https://query1.finance.yahoo.com/v1/finance/search?q=%s&quotesCount=8&newsCount=0", url.QueryEscape(query)))
 	if err != nil {
-		return nil, nil
+		return nil, fmt.Errorf("search %q: %w", query, err)
 	}
 
 	var result struct {
@@ -523,7 +523,7 @@ func SearchSymbol(query string) ([]Quote, error) {
 	}
 
 	if err := json.Unmarshal(body, &result); err != nil {
-		return nil, nil
+		return nil, fmt.Errorf("search %q: Yahoo's answer is not the search JSON: %w", query, err)
 	}
 
 	quotes := make([]Quote, 0, len(result.Quotes))

@@ -2,58 +2,14 @@ package stocks
 
 import (
 	"context"
-	"database/sql"
-	"os"
 	"testing"
-
-	_ "github.com/mattn/go-sqlite3"
 )
 
-const testSchema = `
-CREATE TABLE IF NOT EXISTS portfolios (
-    id TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL DEFAULT '',
-    name TEXT NOT NULL,
-    sort_order INTEGER NOT NULL DEFAULT 0,
-    created_at INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS holdings (
-    id TEXT PRIMARY KEY,
-    portfolio_id TEXT NOT NULL,
-    symbol TEXT NOT NULL,
-    shares REAL NOT NULL DEFAULT 0,
-    cost_basis REAL NOT NULL DEFAULT 0,
-    allocation_pct REAL DEFAULT 0,
-    sort_position INTEGER DEFAULT 0,
-    created_at INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL,
-    FOREIGN KEY (portfolio_id) REFERENCES portfolios(id) ON DELETE CASCADE,
-    UNIQUE(portfolio_id, symbol)
-);
-`
-
+// newTestStore is the app's store on a database its own migrations made.
 func newTestStore(t *testing.T) *Store {
 	t.Helper()
-	f, err := os.CreateTemp("", "stocks-test-*.sqlitedb")
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := f.Name()
-	f.Close()
-	t.Cleanup(func() { os.Remove(path) })
-
-	db, err := sql.Open("sqlite3", path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.Close() })
-
-	if _, err := db.Exec(testSchema); err != nil {
-		t.Fatal(err)
-	}
-
+	db := openCoreSQLite(t)
+	migrateBetween(t, db, "", "")
 	return NewStore(db)
 }
 

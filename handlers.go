@@ -215,7 +215,7 @@ func (h *handler) handleChart(w http.ResponseWriter, r *http.Request) {
 
 	if strings.EqualFold(r.Header.Get("Caller"), "llm") {
 		w.Header().Set("Content-Type", "text/markdown")
-		w.Write([]byte(renderChartWidget(symbols, allData, rangeStr)))
+		w.Write([]byte(renderChartWidget(h.app.BasePath, symbols, allData, rangeStr)))
 		return
 	}
 

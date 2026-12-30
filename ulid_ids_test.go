@@ -76,7 +76,7 @@ func TestRenderChartWidget_DOMIDsAreUnique(t *testing.T) {
 	const n = 2000
 	seen := make(map[string]bool, n)
 	for range n {
-		html := renderChartWidget([]string{"AAPL"}, data, "1mo")
+		html := renderChartWidget("/apps/ext/stocks/", []string{"AAPL"}, data, "1mo")
 		m := chartUIDPattern.FindStringSubmatch(html)
 		if m == nil {
 			t.Fatalf("no chart DOM id in widget: %s", html)

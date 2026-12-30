@@ -20,7 +20,13 @@ type chartWidgetData struct {
 	SymbolsJSON   template.JS
 	ChartDataJSON template.JS
 	TableRows     []chartTableRow
+	// EChartsSrc is the app's own ECharts, under its base path: the widget
+	// is shown in core's chat page, not under the app's <base href>.
+	EChartsSrc string
 }
+
+// echartsFile is the ECharts the app vendors, under static/.
+const echartsFile = "static/lib/echarts@5.6.0/echarts.min.js"
 
 type chartTableRow struct {
 	Date   string
@@ -47,7 +53,7 @@ func mustReadChartTemplate() string {
 	return s
 }
 
-func renderChartWidget(symbols []string, allData map[string][]ChartPoint, rangeStr string) string {
+func renderChartWidget(basePath string, symbols []string, allData map[string][]ChartPoint, rangeStr string) string {
 	if len(allData) == 0 {
 		return `<p style="color:var(--color-text-secondary);font-size:0.875rem;">No chart data available.</p>`
 	}
@@ -99,6 +105,7 @@ func renderChartWidget(symbols []string, allData map[string][]ChartPoint, rangeS
 		SymbolsJSON:   template.JS(symbolsJSON),
 		ChartDataJSON: template.JS(chartDataJSON),
 		TableRows:     tableRows,
+		EChartsSrc:    strings.TrimSuffix(basePath, "/") + "/" + echartsFile,
 	}
 
 	var buf bytes.Buffer

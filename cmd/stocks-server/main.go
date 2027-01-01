@@ -21,13 +21,6 @@ var (
 	commit  = "unknown"
 )
 
-func envOrFileToken() string {
-	if t := os.Getenv("LOCALITAS_API_TOKEN"); t != "" {
-		return t
-	}
-	return client.DefaultToken()
-}
-
 func main() {
 	app := &cli.Command{
 		Name:    "stocks-server",
@@ -51,18 +44,15 @@ func main() {
 func commonFlags() []cli.Flag {
 	return []cli.Flag{
 		&cli.StringFlag{Name: "listen", Value: "127.0.0.1:0", Usage: "listen address (core reaches the app over loopback; a container passes :8000)"},
-		&cli.StringFlag{Name: "core-url", Value: client.DefaultCoreURL(), Usage: "base URL of the Localitas core API"},
 		&cli.StringFlag{Name: "base-path", Value: "/", Usage: "URL prefix for <base href>"},
-		&cli.StringFlag{Name: "token", Value: envOrFileToken(), Usage: "bearer token for API calls"},
 	}
 }
 
-func newClient(cmd *cli.Command) *client.Client {
-	c := client.New(cmd.String("core-url"))
-	if t := cmd.String("token"); t != "" {
-		c = c.WithToken(t)
-	}
-	return c
+// newClient is the app's client of core: CORE_URL and LOCALITAS_API_TOKEN
+// from its environment, which core sets for every app it starts and
+// localitas run for a native run.
+func newClient() (*client.Client, error) {
+	return client.Default()
 }
 
 func serveCommand() *cli.Command {
@@ -75,10 +65,12 @@ func serveCommand() *cli.Command {
 }
 
 func serveAction(ctx context.Context, cmd *cli.Command) error {
-	coreURL := cmd.String("core-url")
 	basePath := cmd.String("base-path")
-	token := cmd.String("token")
-	c := newClient(cmd)
+	c, err := newClient()
+	if err != nil {
+		return err
+	}
+	coreURL, token := c.BaseURL(), c.Token()
 
 	a := stocks.New(c, basePath)
 
@@ -127,7 +119,10 @@ func migrateCommand() *cli.Command {
 		Usage: "Run database migrations without starting the server",
 		Flags: commonFlags(),
 		Action: func(ctx context.Context, cmd *cli.Command) error {
-			c := newClient(cmd)
+			c, err := newClient()
+			if err != nil {
+				return err
+			}
 			a := stocks.New(c, "/")
 			dbID, err := a.Install(ctx)
 			if err != nil {
